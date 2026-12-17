@@ -1,10 +1,10 @@
 # AI Coding Starter Skills
 
-Four drop-in `SKILL.md` files that keep AI coding assistants inside the files you name, stop dictation typos from derailing builds, replace blind tweak loops with live sliders, and prove fixes ran before calling them done.
+Four drop-in `SKILL.md` files that help keep AI coding assistants inside the files you name, catch dictation typos before they derail builds, replace blind tweak loops with live sliders, and ask for proof that fixes ran before calling them done.
 
 ## Why These Are Free
 
-Most AI coding time gets burned on four avoidable traps: touching files you never asked to touch, claiming *"Fixed!"* without running a check, executing mangled voice-to-text rambles literally, and repeating 15 slow rebuild prompts to nudge a visual or audio setting by 10%. We're sharing these four starter skills free so anyone can drop them into any agent workflow right away — no install, no account, no lock-in.
+Four avoidable traps burn a lot of AI coding time: touching files you never asked to touch, claiming *"Fixed!"* without running a check, executing mangled voice-to-text rambles literally, and repeating 15 slow rebuild prompts to nudge a visual or audio setting by 10%. We're sharing these four starter skills free so anyone can drop them into any agent workflow right away — no install, no account, no lock-in.
 
 ## How to Use
 
