@@ -33,7 +33,7 @@ Always enforce sensible min/max limits on live controls:
 ## 3. Re-Validate Confirmed Constants, Then Bake & Gate or Strip
 
 1. Let the user tune live and reply with their chosen numbers (for example, `"bake 0.33 ambient light and 0.10 basement light"`).
-2. **Validate every confirmed value again against §2 before baking.** If any user-supplied value falls outside the safety or comfort bounds (for example, gain above `1.0`, flash rate above 3 per second, or invalid/non-finite numbers), stop and flag it for explicit override instead of silently writing it into defaults.
+2. **Validate every confirmed value again against §2 before baking.** **Reject** invalid, non-finite, or crash-prone numbers (`NaN`, zero/negative sizes) and **hard safety-limit violations** (more than three flashes in any one-second period) — do not bake them even if requested. Permit an explicit user override **only** for adjustable comfort preferences (such as audio gain above unity `1.0` when the user explicitly requests it, while keeping runaway stacking prevented).
 3. Write only the validated confirmed values into the authorized defaults/config file.
 4. Ask the user whether to **keep the dev panel gated** behind the build-time dev flag for future tuning or **remove the dev helper file and its mount** completely.
 
