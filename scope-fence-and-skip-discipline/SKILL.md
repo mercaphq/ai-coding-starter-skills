@@ -10,7 +10,7 @@ description: >-
 
 Use this skill at the start of a coding or editing task to keep AI changes minimal, auditable, and reversible.
 
-**Prerequisite:** Start from a committed working version in git (`git status -s -uall` clean). Confirm sensitive files (such as `.env`) are **not tracked** (`git ls-files .env` empty) as well as listed in `.gitignore` — adding an already-tracked file to `.gitignore` does not untrack or protect it. Stage reviewed baseline files individually (`git add path/to/file`, inspect `git diff --cached`, commit), then record the verified starting commit SHA (stop if `git rev-parse` fails, and retain that SHA across fresh sessions):
+**Prerequisite:** Start from a committed working version in git (`git status -s -uall` clean). Confirm sensitive files (such as `.env`) are **not tracked** (`git ls-files .env` empty) as well as listed in `.gitignore` — adding an already-tracked file to `.gitignore` does not untrack or protect it. Stage reviewed baseline files individually (`git add path/to/file`), inspect `git diff --cached`, and commit as separate steps (stopping if staging fails), then record the verified starting commit SHA (stop if `git rev-parse` fails, and retain that SHA across fresh sessions):
 
 ```powershell
 # PowerShell
@@ -37,7 +37,7 @@ Write down two lists before changing line 1:
 Hard rules during editing:
 - Do **not** create, delete, rename, edit, reformat, or "improve" any file outside the allowed paths. If an extra file is genuinely required, **stop and ask** first.
 - Require explicit user approval before **any Git state-changing command** (`reset`, `checkout`, `restore`, `clean`, `stash`, `add`, `commit`, `push`, `merge`, or `rebase`), package installs, deploys, or database changes.
-- If an unwanted uncommitted attempt needs parking (after user approval and confirming a base commit exists): clear `$saved` / `saved` first (`$saved = $null` in PowerShell; `unset saved` in Bash), record `$before` / `before` (`git rev-parse --verify -q 'stash@{0}'`), run `git stash push --include-untracked -m "wip-backup"` and verify it exits `0`, capture `$candidate` / `candidate` (`git rev-parse --verify -q 'stash@{0}'`), and assign `$saved = $candidate` / `saved="$candidate"` **only** when `$candidate` is nonempty and differs from `$before` (otherwise stop with a nonzero error and leave `$saved` unset). Keep restore as a separate step that checks `$saved` is assigned before running (`if (-not $saved) { throw "Assign saved stash SHA first." }; git stash apply "$saved"` in PowerShell; `test -n "$saved" && git stash apply "$saved"` in Bash); avoid bare `git stash pop`. Remind the user that `git stash` does **not** save untracked ignored files or commits already made.
+- If an unwanted uncommitted attempt needs parking (after user approval, remembering Git shares `refs/stash` across worktrees): clear `$saved` / `saved` first, distinguish a missing `refs/stash` (`git show-ref --verify --quiet refs/stash` exiting `1` inside a valid repo with `HEAD`) from a lookup error (non-`0`/`1` exit or failed `rev-parse` when `refs/stash` exists), tag this attempt with a unique marker (`$mark` / `mark`), run `git stash push --include-untracked -m "$mark"` and verify exit `0`, capture `$candidate` / `candidate` (`git rev-parse --verify -q 'stash@{0}'`) and its subject (`git show -s --format=%s "$candidate"`), and assign `$saved` / `saved` **only inside the verified success branch** when lookup succeeded, push exited `0`, `$candidate` is nonempty and differs from `$before`, and the subject ends with `": $mark"` (otherwise leave `$saved` unset and report an error). Keep restore as a single guarded statement (`if ($saved) { git stash apply "$saved" } else { Write-Error "Assign saved stash SHA first." }` in PowerShell; `if [ -n "$saved" ]; then git stash apply "$saved"; else echo "Assign saved stash SHA first." >&2; false; fi` in Bash); avoid bare `git stash pop`. Remind the user that `git stash` does **not** save untracked ignored files or commits already made.
 
 ## 3. Keep Moves and Behavior Changes Separate
 
@@ -46,14 +46,24 @@ Hard rules during editing:
 
 ## 4. Mandatory Git Audit Before Handoff
 
-A prompt is a request, not a lock. Restore your recorded `$base` / `base` SHA in your shell, then inspect **all five change surfaces** separately:
+A prompt is a request, not a lock. Restore your recorded `$base` / `base` SHA in your shell and **validate it as a nonempty commit SHA** before inspecting **all five change surfaces** separately (an unset base silently omits committed changes in `git log ..HEAD`):
+
+```powershell
+# PowerShell — validate $base before auditing all 5 surfaces
+if (-not $base) { Write-Error 'Set $base to your recorded commit SHA first.' } else { $baseOk = git rev-parse --verify -q ($base + '^{commit}'); if ($LASTEXITCODE -ne 0 -or -not $baseOk) { Write-Error 'Invalid $base commit SHA; stop and inspect.' } else { git status -s -uall; git log --oneline --name-status ($baseOk + '..HEAD') --; git diff $baseOk HEAD --; git diff --cached; git diff } }
+```
 
 ```bash
-git status -s -uall                                  # staged, unstaged, deleted, and nested untracked files
-git log --oneline --name-status "${base}..HEAD" --   # commits created since the recorded base
-git diff "$base" HEAD --                             # committed diff since base
-git diff --cached                                    # staged diff (includes staged new files)
-git diff                                             # unstaged diff
+# Bash — validate base before auditing all 5 surfaces
+if [ -z "$base" ] || ! base_ok=$(git rev-parse --verify -q "${base}^{commit}") || [ -z "$base_ok" ]; then
+  echo "Set base to a valid recorded commit SHA first." >&2; false
+else
+  git status -s -uall
+  git log --oneline --name-status "${base_ok}..HEAD" --
+  git diff "$base_ok" HEAD --
+  git diff --cached
+  git diff
+fi
 ```
 
 - Confirm **zero** files outside the allowed fence were committed, staged, edited, renamed, deleted, or created.

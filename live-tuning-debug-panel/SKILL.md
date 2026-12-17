@@ -17,7 +17,7 @@ Use this skill whenever a task shifts from building functionality to dialing in 
 
 ## 1. Build an Isolated Dev-Only Tuning Panel First
 
-- Put the panel in **one dedicated dev helper file**, mounted from one place, and name both paths as the allowed files before creating them. Gate the mount behind a build-time development flag so production builds leave the panel out; a runtime debug toggle alone still ships the panel's code.
+- Put the panel in **one dedicated dev helper file**, mounted from one place, with confirmed values later baked into one explicit defaults/config file. Name **all three paths** (helper, mount, and defaults/config file) and obtain explicit user authorization as the allowed files before creating or editing any of them. Gate the mount behind a build-time development flag so production builds leave the panel out; a runtime debug toggle alone still ships the panel's code.
 - Expose only the **3–8 parameters** currently being tuned (sliders, numeric inputs, toggles) wired directly to live state so changes take effect immediately without rebuilding.
 - Include two mandatory buttons:
   - **Reset to Baseline** (restores the starting constants immediately)
@@ -30,14 +30,16 @@ Always enforce sensible min/max limits on live controls:
 - **Flicker / motion:** never allow more than three flashes in any one-second period, keep transitions away from harsh strobing, and respect reduced-motion settings where applicable.
 - **Physics / layout:** prevent zero, negative, or `NaN` values that freeze or crash the scene or page.
 
-## 3. Bake Confirmed Constants, Then Gate or Strip
+## 3. Re-Validate Confirmed Constants, Then Bake & Gate or Strip
 
 1. Let the user tune live and reply with their chosen numbers (for example, `"bake 0.33 ambient light and 0.10 basement light"`).
-2. Write those exact confirmed values into the real application defaults or config.
-3. Ask the user whether to **keep the dev panel gated** behind the dev flag for future tuning or **remove the dev helper file and its mount** completely.
+2. **Validate every confirmed value again against §2 before baking.** If any user-supplied value falls outside the safety or comfort bounds (for example, gain above `1.0`, flash rate above 3 per second, or invalid/non-finite numbers), stop and flag it for explicit override instead of silently writing it into defaults.
+3. Write only the validated confirmed values into the authorized defaults/config file.
+4. Ask the user whether to **keep the dev panel gated** behind the build-time dev flag for future tuning or **remove the dev helper file and its mount** completely.
 
-## 4. Verify With the Panel Off
+## 4. Verify Production Exclusion & Baked Defaults
 
 Before calling the task done:
-- Run the build or relevant check with the dev tuning panel **disabled** (production mode) so the baked constants work on their own, and confirm the production output does not contain the panel (for example, search the built files for the panel's name).
+- Run the build or relevant check with the dev tuning panel **disabled** (production mode) so the baked constants work on their own.
+- Verify that production builds exclude the dev helper **through the build graph** (for example, inspecting the bundler module graph, build manifest/stats, or conditional import graph) rather than relying solely on a plain panel-name text search, which minification or identifier mangling can defeat. If the toolchain cannot inspect the build graph, mark production exclusion as `UNVERIFIED` instead of claiming it passed.
 - Report the base commit SHA, tested working-tree state, exact constants baked, files touched, and anything that could not be verified live.
